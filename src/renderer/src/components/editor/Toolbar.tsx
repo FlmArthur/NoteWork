@@ -4,12 +4,20 @@ import {
   OrderedListOutlined, UnorderedListOutlined, AlignLeftOutlined,
   AlignCenterOutlined, AlignRightOutlined, LinkOutlined,
   UndoOutlined, RedoOutlined, CodeOutlined, MinusOutlined,
-  ClearOutlined, PictureOutlined, TableOutlined
+  ClearOutlined, PictureOutlined, TableOutlined,
+  DownloadOutlined, FileWordOutlined, FilePdfOutlined,
+  FileMarkdownOutlined, Html5Outlined, FileTextOutlined
 } from '@ant-design/icons'
-import { Select, ColorPicker, Tooltip, Divider } from 'antd'
+import { Select, ColorPicker, Tooltip, Divider, Switch, Dropdown, Button } from 'antd'
+
+export type DocumentExportFormat = 'docx' | 'pdf' | 'md' | 'html' | 'txt'
 
 interface ToolbarProps {
   editor: Editor
+  spellCheckEnabled: boolean
+  onToggleSpellCheck: (enabled: boolean) => void
+  onExport?: (format: DocumentExportFormat) => void
+  exporting?: boolean
 }
 
 const btnBase: React.CSSProperties = {
@@ -44,7 +52,13 @@ const FONT_SIZES = [
   { value: '32px', label: '32' },
 ]
 
-export default function EditorToolbar({ editor }: ToolbarProps) {
+export default function EditorToolbar({
+  editor,
+  spellCheckEnabled,
+  onToggleSpellCheck,
+  onExport,
+  exporting = false,
+}: ToolbarProps) {
   const addLink = () => {
     const url = window.prompt('输入链接地址:')
     if (url) {
@@ -124,7 +138,7 @@ export default function EditorToolbar({ editor }: ToolbarProps) {
         <StrikethroughOutlined />
       </ToolBtn>
       <ToolBtn active={editor.isActive('code')} onClick={() => editor.chain().focus().toggleCode().run()} title="行内代码">
-        <CodeOutlined />
+        <span style={{ fontFamily: 'monospace', fontSize: 12, fontWeight: 700 }}>&lt;/&gt;</span>
       </ToolBtn>
 
       <Divider type="vertical" />
@@ -178,6 +192,9 @@ export default function EditorToolbar({ editor }: ToolbarProps) {
       <Divider type="vertical" />
 
       {/* Block elements */}
+      <ToolBtn active={editor.isActive('codeBlock')} onClick={() => editor.chain().focus().toggleCodeBlock().run()} title="代码块 (Ctrl+Alt+C)">
+        <CodeOutlined />
+      </ToolBtn>
       <ToolBtn active={editor.isActive('blockquote')} onClick={() => editor.chain().focus().toggleBlockquote().run()} title="引用块">
         <span style={{ fontSize: 14, fontWeight: 600 }}>❝</span>
       </ToolBtn>
@@ -189,6 +206,59 @@ export default function EditorToolbar({ editor }: ToolbarProps) {
       <ToolBtn onClick={() => editor.chain().focus().clearNodes().unsetAllMarks().run()} title="清除格式">
         <ClearOutlined />
       </ToolBtn>
+
+      <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
+        <Tooltip
+          title={
+            spellCheckEnabled
+              ? '英文拼写与语法检查已开启（点击关闭，消除英文下划线提示）'
+              : '英文拼写与语法检查已关闭（点击开启）'
+          }
+        >
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '3px 8px',
+              borderRadius: 6,
+              border: '1px solid var(--color-border-soft)',
+              background: 'var(--color-surface)',
+              fontSize: 12,
+              color: 'var(--color-text-muted)',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <span>英文检查</span>
+            <Switch
+              size="small"
+              checked={spellCheckEnabled}
+              onChange={onToggleSpellCheck}
+              aria-label="英文拼写与语法检查开关"
+            />
+          </div>
+        </Tooltip>
+
+        {onExport && (
+          <Dropdown
+            trigger={['click']}
+            menu={{
+              items: [
+                { key: 'docx', label: '导出为 Word (.docx)', icon: <FileWordOutlined /> },
+                { key: 'pdf', label: '导出为 PDF (.pdf)', icon: <FilePdfOutlined /> },
+                { key: 'md', label: '导出为 Markdown (.md)', icon: <FileMarkdownOutlined /> },
+                { key: 'html', label: '导出为 HTML (.html)', icon: <Html5Outlined /> },
+                { key: 'txt', label: '导出为纯文本 (.txt)', icon: <FileTextOutlined /> },
+              ],
+              onClick: ({ key }) => onExport(key as DocumentExportFormat),
+            }}
+          >
+            <Button size="small" icon={<DownloadOutlined />} loading={exporting}>
+              导出
+            </Button>
+          </Dropdown>
+        )}
+      </div>
     </div>
   )
 }

@@ -1650,21 +1650,104 @@ button,
   color: #1d4ed8;
 }
 
-.ProseMirror pre {
-  background: #2c2c2c;
-  color: #e6e6e6;
+.noteworks-code-block {
+  position: relative;
+  margin: 14px 0;
   border-radius: 8px;
-  padding: 16px 20px;
-  font-family: 'Consolas', 'Courier New', monospace;
-  font-size: 0.9em;
-  margin: 12px 0;
+  background: #f5f6f8;
+  border: 1px solid #eceef2;
+  transition: border-color 150ms ease;
+}
+
+.noteworks-code-block:hover,
+.noteworks-code-block:focus-within {
+  border-color: #d9dee6;
+}
+
+.noteworks-code-block-toolbar {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  opacity: 0;
+  transition: opacity 150ms ease;
+  z-index: 2;
+  user-select: none;
+}
+
+.noteworks-code-block:hover .noteworks-code-block-toolbar,
+.noteworks-code-block:focus-within .noteworks-code-block-toolbar {
+  opacity: 1;
+}
+
+.noteworks-code-lang {
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid #e1e5ec;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #68717f;
+  font-size: 11px;
+  outline: none;
+  cursor: pointer;
+}
+
+.noteworks-code-lang:hover {
+  border-color: #c7ceda;
+  color: #1f2329;
+}
+
+.noteworks-code-copy {
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid #e1e5ec;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #5b6472;
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.noteworks-code-copy:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background: #ffffff;
+}
+
+.noteworks-code-copy.copied {
+  border-color: #5f8b74;
+  color: #46725c;
+  background: #eef6f1;
+}
+
+.ProseMirror pre {
+  background: #f5f6f8;
+  color: #1f2329;
+  border-radius: 8px;
+  padding: 18px 22px;
+  font-family: 'Cascadia Mono', 'JetBrains Mono', 'Consolas', 'Courier New', monospace;
+  font-size: 14px;
+  line-height: 1.75;
+  margin: 0;
   overflow-x: auto;
+  tab-size: 2;
 }
 
 .ProseMirror pre code {
   background: none;
   color: inherit;
   padding: 0;
+  font-size: inherit;
+  font-family: inherit;
+}
+
+.ProseMirror pre .code-comment {
+  color: #8490a0;
 }
 
 .ProseMirror img {

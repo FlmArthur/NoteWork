@@ -5,6 +5,7 @@ import {
   DownloadOutlined, UploadOutlined, KeyOutlined, SettingOutlined
 } from '@ant-design/icons'
 import { useAuthStore } from '../../stores/auth.store'
+import { useEditorSettingsStore } from '../../stores/editor-settings.store'
 
 type ClosePreferenceSetting = 'ask' | 'tray' | 'quit'
 
@@ -24,6 +25,12 @@ export default function SettingsPage() {
   const [restoreLoading, setRestoreLoading] = useState(false)
   const [closePreference, setClosePreference] = useState<ClosePreferenceSetting>('ask')
   const [closePreferenceLoading, setClosePreferenceLoading] = useState(false)
+  const {
+    spellCheckEnabled,
+    loaded: spellCheckLoaded,
+    loadSpellCheck,
+    setSpellCheckEnabled,
+  } = useEditorSettingsStore()
 
   useEffect(() => {
     if (userId) {
@@ -40,6 +47,17 @@ export default function SettingsPage() {
   useEffect(() => {
     window.api.getClosePreference().then(setClosePreference)
   }, [])
+
+  useEffect(() => {
+    if (!spellCheckLoaded) {
+      void loadSpellCheck()
+    }
+  }, [spellCheckLoaded, loadSpellCheck])
+
+  const handleSpellCheckChange = async (enabled: boolean) => {
+    await setSpellCheckEnabled(enabled)
+    message.success(enabled ? '已开启英文拼写与语法检查' : '已关闭英文拼写与语法检查')
+  }
 
   const handleClosePreferenceChange = async (value: ClosePreferenceSetting) => {
     setClosePreference(value)
@@ -113,7 +131,21 @@ export default function SettingsPage() {
       key: 'general',
       label: <span><SettingOutlined /> {'\u901a\u7528'}</span>,
       children: (
-        <div style={{ maxWidth: 560 }}>
+        <div style={{ maxWidth: 560, display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <Card size="small" title="编辑器设置">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16 }}>
+              <div>
+                <div style={{ color: 'var(--color-text)', fontWeight: 650, marginBottom: 4 }}>
+                  英文拼写与语法检查
+                </div>
+                <div style={{ color: 'var(--color-text-muted)', fontSize: 13, lineHeight: 1.6 }}>
+                  关闭后，在文档中输入英文时不再显示红色波浪下划线提示，阅读更清爽。也可以在文档编辑器工具栏中随时切换。
+                </div>
+              </div>
+              <Switch checked={spellCheckEnabled} onChange={handleSpellCheckChange} />
+            </div>
+          </Card>
+
           <Card size="small" title={'\u7a97\u53e3\u884c\u4e3a'}>
             <Space direction="vertical" size="middle" style={{ width: '100%' }}>
               <div>
@@ -235,7 +267,7 @@ export default function SettingsPage() {
           <div style={{ textAlign: 'center', padding: '24px 0' }}>
             <div className="brand-mark" style={{ width: 44, height: 44, fontSize: 20, margin: '0 auto 12px' }}>N</div>
             <h2 style={{ color: 'var(--color-text)', marginBottom: 8 }}>NoteWorks</h2>
-            <p style={{ color: '#666' }}>版本 1.0.0</p>
+            <p style={{ color: '#666' }}>版本 1.1.0</p>
             <p style={{ color: '#999', fontSize: 12 }}>
               笔记 · 日历 · 清单 · 报告 — 一站式办公
             </p>

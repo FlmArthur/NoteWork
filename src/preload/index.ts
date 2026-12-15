@@ -31,6 +31,13 @@ const api = {
   deleteDocument: (id: string) => ipcRenderer.invoke('document:delete', id),
   searchDocuments: (query: string) => ipcRenderer.invoke('document:search', query),
   reorderDocuments: (ids: string[]) => ipcRenderer.invoke('document:reorder', ids),
+  exportDocument: (payload: {
+    docId: string
+    format: 'docx' | 'pdf' | 'md' | 'html' | 'txt'
+    title?: string
+    content?: string | null
+    plainText?: string
+  }) => ipcRenderer.invoke('document:export', payload),
 
   // Calendar
   listCalendarNotes: (year: number, month: number) =>
@@ -94,6 +101,8 @@ const api = {
   getClosePreference: () => ipcRenderer.invoke('window:get-close-preference'),
   setClosePreference: (action: 'ask' | 'tray' | 'quit') =>
     ipcRenderer.invoke('window:set-close-preference', action),
+  getSpellCheckEnabled: () => ipcRenderer.invoke('editor:get-spellcheck'),
+  setSpellCheckEnabled: (enabled: boolean) => ipcRenderer.invoke('editor:set-spellcheck', enabled),
   cancelCloseAction: () => ipcRenderer.send('window:cancel-close-action'),
   showLoginWindow: () => ipcRenderer.send('window:show-login'),
   showMainWindow: () => ipcRenderer.send('window:show-main'),

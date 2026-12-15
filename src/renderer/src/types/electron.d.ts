@@ -18,6 +18,13 @@ interface ElectronApi {
   deleteDocument: (id: string) => Promise<void>
   searchDocuments: (query: string) => Promise<any[]>
   reorderDocuments: (ids: string[]) => Promise<void>
+  exportDocument: (payload: {
+    docId: string
+    format: 'docx' | 'pdf' | 'md' | 'html' | 'txt'
+    title?: string
+    content?: string | null
+    plainText?: string
+  }) => Promise<{ success: boolean; filePath?: string; canceled?: boolean; error?: string }>
 
   listCalendarNotes: (year: number, month: number) => Promise<any[]>
   getNotesByDate: (date: string) => Promise<any[]>
@@ -52,6 +59,8 @@ interface ElectronApi {
   applyCloseAction: (action: 'tray' | 'quit', remember: boolean) => Promise<void>
   getClosePreference: () => Promise<'ask' | 'tray' | 'quit'>
   setClosePreference: (action: 'ask' | 'tray' | 'quit') => Promise<void>
+  getSpellCheckEnabled: () => Promise<boolean>
+  setSpellCheckEnabled: (enabled: boolean) => Promise<boolean>
   cancelCloseAction: () => void
   showLoginWindow: () => void
   showMainWindow: () => void

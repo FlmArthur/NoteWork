@@ -1,4 +1,5 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
+import type { MutableRefObject } from 'react'
 import { useEditor, EditorContent, BubbleMenu } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Underline from '@tiptap/extension-underline'
@@ -12,20 +13,34 @@ import Table from '@tiptap/extension-table'
 import TableRow from '@tiptap/extension-table-row'
 import TableCell from '@tiptap/extension-table-cell'
 import TableHeader from '@tiptap/extension-table-header'
-import { useEffect } from 'react'
+import { message } from 'antd'
 import { LinkOutlined } from '@ant-design/icons'
-import EditorToolbar from './Toolbar'
+import EditorToolbar, { type DocumentExportFormat } from './Toolbar'
 import EditorContextMenu from './EditorContextMenu'
 import { FontSize } from './FontSizeExtension'
+import { CustomCodeBlock } from './CodeBlockExtension'
+import { useEditorSettingsStore } from '../../stores/editor-settings.store'
+
+export interface EditorDocumentSnapshot {
+  docId: string
+  content: string
+  plainText: string
+}
 
 interface RichEditorProps {
   content: string | null
-  onSave: (docId: string, json: string, plainText: string) => void
+  onSave: (docId: string, json: string, plainText: string) => void | Promise<void>
   docId: string
+  docTitle?: string
+  snapshotGetterRef?: MutableRefObject<(() => EditorDocumentSnapshot | null) | null>
 }
 
+const EDITOR_BASE_STYLE =
+  'padding: 24px 48px; min-height: 400px; outline: none; font-size: 16px; line-height: 1.8;'
+
 const extensions = [
-  StarterKit.configure({ heading: { levels: [1, 2, 3, 4] } }),
+  StarterKit.configure({ heading: { levels: [1, 2, 3, 4] }, codeBlock: false }),
+  CustomCodeBlock,
   Underline, TextStyle, FontSize, Color, Highlight.configure({ multicolor: true }),
   TextAlign.configure({ types: ['heading', 'paragraph'] }),
   Link.configure({ openOnClick: false }),
@@ -34,10 +49,24 @@ const extensions = [
   TableRow, TableCell, TableHeader,
 ]
 
-export default function RichEditor({ content, onSave, docId }: RichEditorProps) {
+export default function RichEditor({
+  content,
+  onSave,
+  docId,
+  docTitle = '未命名文档',
+  snapshotGetterRef,
+}: RichEditorProps) {
   const [contextMenu, setContextMenu] = useState<{ visible: boolean; x: number; y: number }>({
     visible: false, x: 0, y: 0
   })
+  const [exporting, setExporting] = useState(false)
+  const { spellCheckEnabled, loaded, loadSpellCheck, setSpellCheckEnabled } = useEditorSettingsStore()
+
+  useEffect(() => {
+    if (!loaded) {
+      void loadSpellCheck()
+    }
+  }, [loaded, loadSpellCheck])
 
   const editor = useEditor({
     extensions,
@@ -47,7 +76,8 @@ export default function RichEditor({ content, onSave, docId }: RichEditorProps) 
     },
     editorProps: {
       attributes: {
-        style: 'padding: 24px 48px; min-height: 400px; outline: none; font-size: 16px; line-height: 1.8;',
+        style: EDITOR_BASE_STYLE,
+        spellcheck: spellCheckEnabled ? 'true' : 'false',
       },
       handleContextMenu: (_view, event) => {
         event.preventDefault()
@@ -56,6 +86,41 @@ export default function RichEditor({ content, onSave, docId }: RichEditorProps) 
       },
     },
   })
+
+  // Sync spellcheck attribute dynamically whenever the toggle changes
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return
+    const spellValue = spellCheckEnabled ? 'true' : 'false'
+    editor.setOptions({
+      editorProps: {
+        ...editor.options.editorProps,
+        attributes: {
+          style: EDITOR_BASE_STYLE,
+          spellcheck: spellValue,
+        },
+      },
+    })
+    const dom = editor.view.dom as HTMLElement
+    dom.spellcheck = spellCheckEnabled
+    dom.setAttribute('spellcheck', spellValue)
+  }, [editor, spellCheckEnabled])
+
+  // Expose live snapshot getter so parent components (e.g., tree export) get latest edits
+  useEffect(() => {
+    if (!snapshotGetterRef) return
+    if (!editor) {
+      snapshotGetterRef.current = null
+      return
+    }
+    snapshotGetterRef.current = () => ({
+      docId,
+      content: JSON.stringify(editor.getJSON()),
+      plainText: editor.getText(),
+    })
+    return () => {
+      snapshotGetterRef.current = null
+    }
+  }, [docId, editor, snapshotGetterRef])
 
   // Reload content when switching documents
   useEffect(() => {
@@ -72,9 +137,40 @@ export default function RichEditor({ content, onSave, docId }: RichEditorProps) 
     if (editor) {
       const json = JSON.stringify(editor.getJSON())
       const plainText = editor.getText()
-      onSave(docId, json, plainText)
+      void onSave(docId, json, plainText)
     }
   }, [docId, editor, onSave])
+
+  const handleToggleSpellCheck = useCallback(async (enabled: boolean) => {
+    await setSpellCheckEnabled(enabled)
+    message.info(enabled ? '已开启英文拼写与语法检查' : '已关闭英文拼写与语法检查')
+  }, [setSpellCheckEnabled])
+
+  const handleExport = useCallback(async (format: DocumentExportFormat) => {
+    if (!editor || exporting) return
+    setExporting(true)
+    try {
+      const json = JSON.stringify(editor.getJSON())
+      const plainText = editor.getText()
+      await onSave(docId, json, plainText)
+      const result = await window.api.exportDocument({
+        docId,
+        format,
+        title: docTitle,
+        content: json,
+        plainText,
+      })
+      if (result.success) {
+        message.success(`文档已导出到: ${result.filePath}`)
+      } else if (!result.canceled) {
+        message.error(result.error || '导出文档失败')
+      }
+    } catch {
+      message.error('导出文档失败')
+    } finally {
+      setExporting(false)
+    }
+  }, [docId, docTitle, editor, exporting, onSave])
 
   // Auto-save every 30 seconds
   useEffect(() => {
@@ -107,7 +203,13 @@ export default function RichEditor({ content, onSave, docId }: RichEditorProps) 
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--color-surface)' }}>
-      <EditorToolbar editor={editor} />
+      <EditorToolbar
+        editor={editor}
+        spellCheckEnabled={spellCheckEnabled}
+        onToggleSpellCheck={handleToggleSpellCheck}
+        onExport={handleExport}
+        exporting={exporting}
+      />
 
       {/* Floating bubble menu on text selection */}
       <BubbleMenu

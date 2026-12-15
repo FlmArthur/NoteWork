@@ -57,6 +57,39 @@ function getClosePreferencePath(): string {
   return path.join(app.getPath('userData'), 'window-preferences.json')
 }
 
+function getEditorPreferencesPath(): string {
+  return path.join(app.getPath('userData'), 'editor-preferences.json')
+}
+
+function readSpellCheckEnabled(): boolean {
+  try {
+    const data = JSON.parse(fs.readFileSync(getEditorPreferencesPath(), 'utf8')) as {
+      spellCheckEnabled?: boolean
+    }
+    return typeof data.spellCheckEnabled === 'boolean' ? data.spellCheckEnabled : false
+  } catch {
+    return false
+  }
+}
+
+function writeSpellCheckEnabled(enabled: boolean): void {
+  const prefPath = getEditorPreferencesPath()
+  fs.mkdirSync(path.dirname(prefPath), { recursive: true })
+  let existing: Record<string, unknown> = {}
+  try {
+    existing = JSON.parse(fs.readFileSync(prefPath, 'utf8')) as Record<string, unknown>
+  } catch {
+    existing = {}
+  }
+  fs.writeFileSync(prefPath, JSON.stringify({ ...existing, spellCheckEnabled: enabled }, null, 2))
+}
+
+function applySpellCheckSetting(enabled: boolean): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.session.setSpellCheckerEnabled(enabled)
+  }
+}
+
 function readClosePreference(): ClosePreference | null {
   try {
     const data = JSON.parse(fs.readFileSync(getClosePreferencePath(), 'utf8')) as {
@@ -130,9 +163,12 @@ function createWindow(): void {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false
+      sandbox: false,
+      spellcheck: true
     }
   })
+
+  applySpellCheckSetting(readSpellCheckEnabled())
 
   // Handle title bar actions
   mainWindow.on('maximize', () => mainWindow?.webContents.send('window:maximized', true))
@@ -184,6 +220,13 @@ function registerWindowControls(): void {
   ipcMain.handle('window:get-close-preference', () => getClosePreferenceSetting())
   ipcMain.handle('window:set-close-preference', (_event, closeAction: ClosePreferenceSetting) => {
     setClosePreferenceSetting(closeAction)
+  })
+  ipcMain.handle('editor:get-spellcheck', () => readSpellCheckEnabled())
+  ipcMain.handle('editor:set-spellcheck', (_event, enabled: boolean) => {
+    const next = Boolean(enabled)
+    writeSpellCheckEnabled(next)
+    applySpellCheckSetting(next)
+    return next
   })
   ipcMain.on('window:cancel-close-action', () => {
     isClosePromptOpen = false

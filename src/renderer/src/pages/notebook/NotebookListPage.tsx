@@ -1,12 +1,15 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { Button, Input, Modal, Tree, message, Empty } from 'antd'
+import { Button, Dropdown, Input, Modal, Tree, message, Empty } from 'antd'
 import {
   PlusOutlined, FileTextOutlined, EditOutlined,
-  DeleteOutlined, SearchOutlined, CloseOutlined, RightOutlined
+  DeleteOutlined, SearchOutlined, CloseOutlined, RightOutlined,
+  DownloadOutlined, FileWordOutlined, FilePdfOutlined,
+  FileMarkdownOutlined, Html5Outlined
 } from '@ant-design/icons'
 import { useNotebookStore } from '../../stores/notebook.store'
 import { useAuthStore } from '../../stores/auth.store'
-import RichEditor from '../../components/editor/RichEditor'
+import RichEditor, { type EditorDocumentSnapshot } from '../../components/editor/RichEditor'
+import type { DocumentExportFormat } from '../../components/editor/Toolbar'
 
 interface InlineRenameInputProps {
   initialValue: string
@@ -310,6 +313,30 @@ export default function NotebookListPage() {
   const [docContent, setDocContent] = useState<string | null>(null)
   const [isDocLoading, setIsDocLoading] = useState(false)
   const loadDocRequestRef = useRef(0)
+  const editorSnapshotRef = useRef<(() => EditorDocumentSnapshot | null) | null>(null)
+
+  const handleExportDocFromTree = useCallback(async (doc: any, format: DocumentExportFormat) => {
+    try {
+      const snapshot = editorSnapshotRef.current?.()
+      const useLive = snapshot && snapshot.docId === doc.id
+      if (useLive) {
+        await window.api.saveDocument(doc.id, snapshot.content, snapshot.plainText)
+      }
+      const result = await window.api.exportDocument({
+        docId: doc.id,
+        format,
+        title: doc.title,
+        ...(useLive ? { content: snapshot.content, plainText: snapshot.plainText } : {}),
+      })
+      if (result.success) {
+        message.success(`文档已导出到: ${result.filePath}`)
+      } else if (!result.canceled) {
+        message.error(result.error || '导出文档失败')
+      }
+    } catch {
+      message.error('导出文档失败')
+    }
+  }, [])
 
   useEffect(() => {
     const requestId = ++loadDocRequestRef.current
@@ -373,6 +400,32 @@ export default function NotebookListPage() {
             <>
               <span className="notebook-node-name">{doc.title}</span>
               <span className="notebook-node-actions">
+                <Dropdown
+                  trigger={['click']}
+                  menu={{
+                    items: [
+                      { key: 'docx', label: '导出为 Word (.docx)', icon: <FileWordOutlined /> },
+                      { key: 'pdf', label: '导出为 PDF (.pdf)', icon: <FilePdfOutlined /> },
+                      { key: 'md', label: '导出为 Markdown (.md)', icon: <FileMarkdownOutlined /> },
+                      { key: 'html', label: '导出为 HTML (.html)', icon: <Html5Outlined /> },
+                      { key: 'txt', label: '导出为纯文本 (.txt)', icon: <FileTextOutlined /> },
+                    ],
+                    onClick: ({ key, domEvent }) => {
+                      domEvent.stopPropagation()
+                      void handleExportDocFromTree(doc, key as DocumentExportFormat)
+                    },
+                  }}
+                >
+                  <button
+                    type="button"
+                    title="导出文档"
+                    onMouseDown={(e) => { e.preventDefault(); e.stopPropagation() }}
+                    onClick={(e) => e.stopPropagation()}
+                    aria-label={`导出 ${doc.title}`}
+                  >
+                    <DownloadOutlined />
+                  </button>
+                </Dropdown>
                 <button
                   type="button"
                   title="重命名"
@@ -562,8 +615,10 @@ export default function NotebookListPage() {
           <RichEditor
             key={activeDocId}
             docId={activeDocId}
+            docTitle={activeDoc?.title || '未命名文档'}
             content={docContent}
             onSave={handleSaveDocument}
+            snapshotGetterRef={editorSnapshotRef}
           />
         ) : activeDocId ? (
           <div style={{

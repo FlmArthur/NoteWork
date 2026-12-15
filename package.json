@@ -1,6 +1,6 @@
 {
   "name": "noteworks",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "桌面笔记办公软件 - 集笔记、日历、清单、报告于一体",
   "main": "./out/main/index.js",
   "scripts": {

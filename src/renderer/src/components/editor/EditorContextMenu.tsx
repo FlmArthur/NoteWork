@@ -89,6 +89,11 @@ export default function EditorContextMenu({ editor, visible, x, y, onClose }: Co
       action: () => editor.chain().focus().toggleCode().run(),
       disabled: false,
     },
+    {
+      label: '代码块', shortcut: 'Ctrl+Alt+C',
+      action: () => editor.chain().focus().toggleCodeBlock().run(),
+      disabled: false,
+    },
   ]
 
   return (
